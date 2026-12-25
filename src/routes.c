@@ -231,7 +231,7 @@ void routes_handle(socket_t client, const HttpRequest *req, const char *public_d
         sb_init(&sb);
         sb_append(&sb, "{\"user\":");
         append_user_json(&sb, &user);
-        sb_append(sb, ",\"recovery_key\":");
+        sb_append(&sb, ",\"recovery_key\":");
         sb_append_json_string(&sb, recovery_key);
         sb_append_char(&sb, '}');
         http_send_json_cookie(client, 201, sb.data, cookie);
