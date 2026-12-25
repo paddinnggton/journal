@@ -1332,7 +1332,7 @@
 
   function entriesToMarkdown(ownerLabel, entries) {
     const lines = [
-      `# Daybook Journal Export — ${ownerLabel}`,
+      `# Paddinnggton Notes Journal Export — ${ownerLabel}`,
       `Exported on ${new Date().toISOString().slice(0, 10)}`,
       "",
     ];
@@ -2107,7 +2107,7 @@
   els.exportMdBtn.addEventListener("click", () => {
     if (!state.user) return;
     const md = entriesToMarkdown(state.user.display_name || state.user.username, state.entries);
-    downloadTextFile(`daybook-${state.user.username}-${todayIso()}.md`, md, "text/markdown;charset=utf-8");
+    downloadTextFile(`paddinnggton-notes-${state.user.username}-${todayIso()}.md`, md, "text/markdown;charset=utf-8");
     showToast("Journal exported as Markdown");
   });
 
@@ -2120,7 +2120,7 @@
       todos: state.todos,
     };
     downloadTextFile(
-      `daybook-backup-${state.user.username}-${todayIso()}.json`,
+      `paddinnggton-notes-backup-${state.user.username}-${todayIso()}.json`,
       JSON.stringify(dump, null, 2),
       "application/json;charset=utf-8"
     );
@@ -2179,7 +2179,7 @@
       } else if (expBtn) {
         const label = (data.owner && (data.owner.display_name || data.owner.username)) || uname;
         const md = entriesToMarkdown(label, data.entries || []);
-        downloadTextFile(`daybook-legacy-${uname}-${todayIso()}.md`, md, "text/markdown;charset=utf-8");
+        downloadTextFile(`paddinnggton-notes-legacy-${uname}-${todayIso()}.md`, md, "text/markdown;charset=utf-8");
         showToast(`Exported ${label}'s legacy archive`);
       }
     } catch (err) {
@@ -2196,7 +2196,7 @@
       const label = owner.display_name || owner.username || "archive";
       const md = entriesToMarkdown(label, state.activeLegacyArchive.entries || []);
       downloadTextFile(
-        `daybook-legacy-${owner.username || "archive"}-${todayIso()}.md`,
+        `paddinnggton-notes-legacy-${owner.username || "archive"}-${todayIso()}.md`,
         md,
         "text/markdown;charset=utf-8"
       );

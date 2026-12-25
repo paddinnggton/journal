@@ -1,4 +1,4 @@
-# Daybook — Journal & Tasks Web App (C11 + SQLite3)
+# Paddinnggton Notes — Journal & Tasks Web App (C11 + SQLite3)
 
 A modern, Evernote-inspired **Journal** and **Tasks** web application powered by a native **C11 HTTP server** and **SQLite3**, with **individual user accounts**, **private-by-default notebooks**, **opt-in entry sharing**, and toggleable **Light / Dark themes**.
 
