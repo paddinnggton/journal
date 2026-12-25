@@ -36,6 +36,13 @@
     todos: [],
     trashEntries: [],
     trashTodos: [],
+    legacySettings: {
+      legacy_enabled: false,
+      legacy_contact_username: "",
+      legacy_note: "",
+      granted_to_me: [],
+    },
+    activeLegacyArchive: null,
     searchQuery: "",
 
     journalFilter: "all",
@@ -118,12 +125,25 @@
     sectionShared: document.getElementById("section-shared"),
     sectionTodo: document.getElementById("section-todo"),
     sectionTrash: document.getElementById("section-trash"),
+    sectionAccount: document.getElementById("section-account"),
     journalCount: document.getElementById("journal-count"),
     sharedCount: document.getElementById("shared-count"),
     todoCount: document.getElementById("todo-count"),
     trashCount: document.getElementById("trash-count"),
+    legacyGrantsCount: document.getElementById("legacy-grants-count"),
     emptyTrashBtn: document.getElementById("empty-trash-btn"),
     trashContent: document.getElementById("trash-content"),
+    exportMdBtn: document.getElementById("export-md-btn"),
+    exportJsonBtn: document.getElementById("export-json-btn"),
+    legacyStatusPill: document.getElementById("legacy-status-pill"),
+    legacyForm: document.getElementById("legacy-form"),
+    legacyEnabledCheck: document.getElementById("legacy-enabled-check"),
+    legacyContactInput: document.getElementById("legacy-contact-input"),
+    legacyUsersDatalist: document.getElementById("legacy-users-datalist"),
+    legacyNoteInput: document.getElementById("legacy-note-input"),
+    legacyRevokeBtn: document.getElementById("legacy-revoke-btn"),
+    legacyGrantsList: document.getElementById("legacy-grants-list"),
+    legacyArchiveViewer: document.getElementById("legacy-archive-viewer"),
     todayDate: document.getElementById("today-date"),
 
     statLogged: document.getElementById("stat-logged"),
@@ -371,6 +391,8 @@
         ? "shared"
         : section === "trash"
         ? "trash"
+        : section === "account"
+        ? "account"
         : "journal";
     state.section = target;
 
@@ -384,6 +406,7 @@
     els.sectionShared.hidden = target !== "shared";
     els.sectionTodo.hidden = target !== "todo";
     els.sectionTrash.hidden = target !== "trash";
+    els.sectionAccount.hidden = target !== "account";
     els.mobileNewLabel.textContent = target === "todo" ? "New Task" : "New Note";
 
     setSidebarOpen(false);
@@ -396,6 +419,8 @@
           ? "/shared"
           : target === "trash"
           ? "/trash"
+          : target === "account"
+          ? "/account"
           : "/journal";
       if (window.location.pathname !== nextUrl) {
         window.history.pushState({ section: target }, "", nextUrl);
@@ -409,6 +434,7 @@
     if (path.startsWith("/todo") || hash === "#todo") return "todo";
     if (path.startsWith("/shared") || hash === "#shared") return "shared";
     if (path.startsWith("/trash") || hash === "#trash") return "trash";
+    if (path.startsWith("/account") || hash === "#account") return "account";
     return "journal";
   }
 
@@ -1292,15 +1318,162 @@
     renderTrash();
   }
 
+  function downloadTextFile(filename, content, mime = "text/plain;charset=utf-8") {
+    const blob = new Blob([content], { type: mime });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  function entriesToMarkdown(ownerLabel, entries) {
+    const lines = [
+      `# Daybook Journal Export — ${ownerLabel}`,
+      `Exported on ${new Date().toISOString().slice(0, 10)}`,
+      "",
+    ];
+    entries.forEach((e) => {
+      lines.push(`## ${e.title || "Untitled"}`);
+      const meta = [
+        e.entry_date || "",
+        e.mood ? `Mood: ${e.mood}` : "",
+        e.energy ? `Energy: ${e.energy}/5` : "",
+        e.weather || "",
+        e.location || "",
+        e.status === "draft" ? "(Draft)" : "",
+      ].filter(Boolean);
+      if (meta.length) lines.push(`*${meta.join(" · ")}*`, "");
+      if (e.body) lines.push(e.body, "");
+      if (e.gratitude) lines.push(`> **Highlight:** ${e.gratitude}`, "");
+      if (e.tags) lines.push(`Tags: ${e.tags}`, "");
+      lines.push("---", "");
+    });
+    return lines.join("\n");
+  }
+
+  function renderLegacySettings() {
+    const ls = state.legacySettings || {};
+    const enabled = Boolean(ls.legacy_enabled);
+    const contact = ls.legacy_contact_username || "";
+    const note = ls.legacy_note || "";
+    const grants = ls.granted_to_me || [];
+
+    els.legacyGrantsCount.textContent = String(grants.length);
+    els.legacyEnabledCheck.checked = enabled;
+    els.legacyContactInput.value = contact;
+    els.legacyNoteInput.value = note;
+    els.legacyRevokeBtn.classList.toggle("is-hidden", !enabled);
+
+    els.legacyStatusPill.textContent = enabled ? `Active: @${contact}` : "Off (Private)";
+    els.legacyStatusPill.className = `editor-status-pill ${enabled ? "is-logged" : ""}`;
+
+    els.legacyUsersDatalist.innerHTML = state.otherUsers
+      .map((u) => `<option value="${escapeHtml(u.username)}">${escapeHtml(u.display_name || u.username)}</option>`)
+      .join("");
+
+    if (grants.length === 0) {
+      els.legacyGrantsList.innerHTML = `
+        <div class="empty-state">
+          <p class="empty-state-title">No legacy access granted yet</p>
+          <p class="empty-state-text">If another user names you as their trusted Legacy Contact in their settings, their read-only archive will appear here.</p>
+        </div>
+      `;
+    } else {
+      els.legacyGrantsList.innerHTML = grants
+        .map(
+          (g) => `
+            <div class="trash-item">
+              <div class="trash-item-info">
+                <div class="trash-item-title">${escapeHtml(g.display_name || g.username)} (@${escapeHtml(g.username)})</div>
+                <div class="trash-item-meta">${
+                  g.legacy_note
+                    ? escapeHtml(g.legacy_note)
+                    : "Designated you as their trusted Legacy Contact"
+                }</div>
+              </div>
+              <div class="trash-item-actions">
+                <button type="button" class="btn btn-green btn-sm" data-legacy-open="${escapeHtml(g.username)}">View Archive</button>
+                <button type="button" class="btn btn-secondary btn-sm" data-legacy-export="${escapeHtml(g.username)}">Export .md</button>
+              </div>
+            </div>
+          `
+        )
+        .join("");
+    }
+  }
+
+  function renderLegacyArchiveViewer() {
+    const archive = state.activeLegacyArchive;
+    if (!archive) {
+      els.legacyArchiveViewer.classList.add("is-hidden");
+      els.legacyArchiveViewer.innerHTML = "";
+      return;
+    }
+
+    const owner = archive.owner || {};
+    const entries = archive.entries || [];
+    const ownerName = owner.display_name || owner.username || "User";
+
+    els.legacyArchiveViewer.classList.remove("is-hidden");
+    els.legacyArchiveViewer.innerHTML = `
+      <div class="legacy-archive-header">
+        <div>
+          <strong>${escapeHtml(ownerName)}'s Legacy Journal Archive</strong>
+          <div class="trash-item-meta">${entries.length} ${entries.length === 1 ? "entry" : "entries"}${
+            owner.legacy_note ? ` · "${escapeHtml(owner.legacy_note)}"` : ""
+          }</div>
+        </div>
+        <div class="settings-actions">
+          <button type="button" class="btn btn-green btn-sm" id="legacy-viewer-export">Download .md</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="legacy-viewer-close">Close</button>
+        </div>
+      </div>
+      ${
+        entries.length === 0
+          ? `<div class="empty-state"><p class="empty-state-title">No journal entries in this archive</p></div>`
+          : entries
+              .map((e) => {
+                const details = [
+                  formatEntryDate(e.entry_date, e.created_at),
+                  e.mood || "Calm",
+                  `Energy ${e.energy || 3}/5`,
+                  e.weather,
+                  e.location,
+                ]
+                  .filter(Boolean)
+                  .join(" · ");
+                return `
+                  <article class="legacy-entry-card">
+                    <h3>${escapeHtml(e.title || "Untitled")}</h3>
+                    <div class="legacy-entry-meta">${escapeHtml(details)}</div>
+                    ${e.body ? `<p class="legacy-entry-body">${escapeHtml(e.body)}</p>` : ""}
+                    ${
+                      e.gratitude
+                        ? `<div class="shared-doc-gratitude"><strong>Highlight:</strong> ${escapeHtml(e.gratitude)}</div>`
+                        : ""
+                    }
+                  </article>
+                `;
+              })
+              .join("")
+      }
+    `;
+  }
+
   async function loadUserWorkspace() {
     try {
-      const [health, journalData, sharedData, todoData, usersData, trashData] = await Promise.all([
+      const [health, journalData, sharedData, todoData, usersData, trashData, legacyData] = await Promise.all([
         api("/api/health"),
         api("/api/journal"),
         api("/api/journal/shared"),
         api("/api/todos"),
         api("/api/users"),
         api("/api/trash"),
+        api("/api/account/legacy"),
       ]);
       if (health && health.runtime) {
         els.serverStatus.textContent = health.runtime;
@@ -1311,6 +1484,8 @@
       state.otherUsers = usersData.users || [];
       state.trashEntries = trashData.entries || [];
       state.trashTodos = trashData.todos || [];
+      state.legacySettings = legacyData || state.legacySettings;
+      state.activeLegacyArchive = null;
 
       renderShareUserChips();
 
@@ -1323,6 +1498,8 @@
       renderShared();
       renderTodos();
       renderTrash();
+      renderLegacySettings();
+      renderLegacyArchiveViewer();
     } catch (err) {
       showToast(err.message || "Failed to load workspace");
     }
@@ -1923,6 +2100,107 @@
       showToast("Trash emptied");
     } catch (err) {
       showToast(err.message);
+    }
+  });
+
+  /* Account Export & Legacy Contact Events */
+  els.exportMdBtn.addEventListener("click", () => {
+    if (!state.user) return;
+    const md = entriesToMarkdown(state.user.display_name || state.user.username, state.entries);
+    downloadTextFile(`daybook-${state.user.username}-${todayIso()}.md`, md, "text/markdown;charset=utf-8");
+    showToast("Journal exported as Markdown");
+  });
+
+  els.exportJsonBtn.addEventListener("click", () => {
+    if (!state.user) return;
+    const dump = {
+      exported_at: new Date().toISOString(),
+      user: state.user,
+      journal_entries: state.entries,
+      todos: state.todos,
+    };
+    downloadTextFile(
+      `daybook-backup-${state.user.username}-${todayIso()}.json`,
+      JSON.stringify(dump, null, 2),
+      "application/json;charset=utf-8"
+    );
+    showToast("Full backup downloaded");
+  });
+
+  els.legacyForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    try {
+      const updated = await api("/api/account/legacy", {
+        method: "PUT",
+        body: JSON.stringify({
+          legacy_enabled: els.legacyEnabledCheck.checked,
+          legacy_contact_username: els.legacyContactInput.value.trim(),
+          legacy_note: els.legacyNoteInput.value.trim(),
+        }),
+      });
+      state.legacySettings = updated;
+      renderLegacySettings();
+      showToast(updated.legacy_enabled ? "Legacy Contact saved" : "Legacy access turned off");
+    } catch (err) {
+      showToast(err.message);
+    }
+  });
+
+  els.legacyRevokeBtn.addEventListener("click", async () => {
+    try {
+      const updated = await api("/api/account/legacy", {
+        method: "PUT",
+        body: JSON.stringify({
+          legacy_enabled: false,
+          legacy_contact_username: "",
+          legacy_note: "",
+        }),
+      });
+      state.legacySettings = updated;
+      renderLegacySettings();
+      showToast("Legacy access revoked");
+    } catch (err) {
+      showToast(err.message);
+    }
+  });
+
+  els.legacyGrantsList.addEventListener("click", async (e) => {
+    const openBtn = e.target.closest("[data-legacy-open]");
+    const expBtn = e.target.closest("[data-legacy-export]");
+    const uname = (openBtn && openBtn.dataset.legacyOpen) || (expBtn && expBtn.dataset.legacyExport);
+    if (!uname) return;
+
+    try {
+      const data = await api(`/api/legacy/${encodeURIComponent(uname)}/entries`);
+      if (openBtn) {
+        state.activeLegacyArchive = data;
+        renderLegacyArchiveViewer();
+        els.legacyArchiveViewer.scrollIntoView({ behavior: "smooth", block: "start" });
+      } else if (expBtn) {
+        const label = (data.owner && (data.owner.display_name || data.owner.username)) || uname;
+        const md = entriesToMarkdown(label, data.entries || []);
+        downloadTextFile(`daybook-legacy-${uname}-${todayIso()}.md`, md, "text/markdown;charset=utf-8");
+        showToast(`Exported ${label}'s legacy archive`);
+      }
+    } catch (err) {
+      showToast(err.message);
+    }
+  });
+
+  els.legacyArchiveViewer.addEventListener("click", (e) => {
+    if (e.target.closest("#legacy-viewer-close")) {
+      state.activeLegacyArchive = null;
+      renderLegacyArchiveViewer();
+    } else if (e.target.closest("#legacy-viewer-export") && state.activeLegacyArchive) {
+      const owner = state.activeLegacyArchive.owner || {};
+      const label = owner.display_name || owner.username || "archive";
+      const md = entriesToMarkdown(label, state.activeLegacyArchive.entries || []);
+      downloadTextFile(
+        `daybook-legacy-${owner.username || "archive"}-${todayIso()}.md`,
+        md,
+        "text/markdown;charset=utf-8"
+      );
+      showToast("Legacy archive downloaded");
     }
   });
 

@@ -827,6 +827,90 @@ void routes_handle(socket_t client, const HttpRequest *req, const char *public_d
         return;
     }
 
+    /* ==================== LEGACY CONTACT & PERSONAL EXPORT ==================== */
+
+    if (strcmp(p, "/api/account/legacy") == 0) {
+        AuthUser user;
+        if (!require_auth(client, req, &user)) return;
+
+        if (strcmp(m, "GET") == 0) {
+            StrBuf out;
+            sb_init(&out);
+            if (!db_legacy_get_settings(user.id, user.username, &out)) {
+                sb_free(&out);
+                http_send_error(client, 500, "Database error");
+                return;
+            }
+            http_send_json(client, 200, out.data);
+            sb_free(&out);
+            return;
+        }
+        if (strcmp(m, "PUT") == 0) {
+            bool enabled            = false;
+            char contact[64]        = {0};
+            char legacy_note[512]   = {0};
+
+            json_get_bool(req->body, "legacy_enabled", &enabled);
+            json_get_string(req->body, "legacy_contact_username", contact, sizeof(contact));
+            json_get_string(req->body, "legacy_note", legacy_note, sizeof(legacy_note));
+            trim_inplace(contact);
+            trim_inplace(legacy_note);
+
+            char err_msg[256] = {0};
+            if (!db_legacy_update_settings(user.id, user.username, enabled, contact, legacy_note,
+                                           err_msg, sizeof(err_msg))) {
+                http_send_error(client, 400, err_msg[0] ? err_msg : "Failed to update legacy contact");
+                return;
+            }
+
+            StrBuf out;
+            sb_init(&out);
+            if (!db_legacy_get_settings(user.id, user.username, &out)) {
+                sb_free(&out);
+                http_send_error(client, 500, "Database error");
+                return;
+            }
+            http_send_json(client, 200, out.data);
+            sb_free(&out);
+            return;
+        }
+        http_send_error(client, 405, "Method not allowed");
+        return;
+    }
+
+    if (strncmp(p, "/api/legacy/", 12) == 0 && strcmp(m, "GET") == 0) {
+        AuthUser user;
+        if (!require_auth(client, req, &user)) return;
+
+        const char *rest = p + 12;
+        const char *suffix = strstr(rest, "/entries");
+        if (suffix && strcmp(suffix, "/entries") == 0) {
+            char owner_uname[64] = {0};
+            size_t ulen = (size_t)(suffix - rest);
+            if (ulen > 0 && ulen < sizeof(owner_uname)) {
+                memcpy(owner_uname, rest, ulen);
+                StrBuf out;
+                sb_init(&out);
+                bool authorized = false;
+                if (!db_legacy_list_entries(user.username, owner_uname, &out, &authorized)) {
+                    sb_free(&out);
+                    http_send_error(client, 500, "Database error");
+                    return;
+                }
+                if (!authorized) {
+                    sb_free(&out);
+                    http_send_error(client, 403, "Legacy access has not been granted by this user");
+                    return;
+                }
+                http_send_json(client, 200, out.data);
+                sb_free(&out);
+                return;
+            }
+        }
+        http_send_error(client, 400, "Invalid legacy archive request");
+        return;
+    }
+
     /* Unknown API route */
     if (strncmp(p, "/api/", 5) == 0) {
         http_send_error(client, 404, "API route not found");

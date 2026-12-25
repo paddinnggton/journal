@@ -222,6 +222,9 @@ bool db_init(const char *db_path) {
         "  password_hash TEXT NOT NULL,"
         "  recovery_salt TEXT NOT NULL DEFAULT '',"
         "  recovery_hash TEXT NOT NULL DEFAULT '',"
+        "  legacy_enabled INTEGER NOT NULL DEFAULT 0,"
+        "  legacy_contact_username TEXT NOT NULL DEFAULT '',"
+        "  legacy_note TEXT NOT NULL DEFAULT '',"
         "  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))"
         ");"
         "CREATE TABLE IF NOT EXISTS sessions ("
@@ -271,8 +274,11 @@ bool db_init(const char *db_path) {
         return false;
     }
 
-    if (!ensure_column(g_db, "users",           "recovery_salt", "TEXT NOT NULL DEFAULT ''") ||
-        !ensure_column(g_db, "users",           "recovery_hash", "TEXT NOT NULL DEFAULT ''") ||
+    if (!ensure_column(g_db, "users",           "recovery_salt",           "TEXT NOT NULL DEFAULT ''") ||
+        !ensure_column(g_db, "users",           "recovery_hash",           "TEXT NOT NULL DEFAULT ''") ||
+        !ensure_column(g_db, "users",           "legacy_enabled",          "INTEGER NOT NULL DEFAULT 0") ||
+        !ensure_column(g_db, "users",           "legacy_contact_username", "TEXT NOT NULL DEFAULT ''") ||
+        !ensure_column(g_db, "users",           "legacy_note",             "TEXT NOT NULL DEFAULT ''") ||
         !ensure_column(g_db, "journal_entries", "user_id",       "INTEGER NOT NULL DEFAULT 0") ||
         !ensure_column(g_db, "journal_entries", "energy",        "INTEGER NOT NULL DEFAULT 3") ||
         !ensure_column(g_db, "journal_entries", "entry_date",    "TEXT NOT NULL DEFAULT ''") ||
@@ -1332,6 +1338,216 @@ bool db_trash_empty(int user_id) {
         sqlite3_step(stmt);
         sqlite3_finalize(stmt);
     }
+    DB_UNLOCK();
+    return true;
+}
+
+/* ==========================================================================
+   Opt-In Legacy Contact Operations
+   ========================================================================== */
+
+bool db_legacy_get_settings(int user_id, const char *username, StrBuf *out_json) {
+    DB_LOCK();
+    const char *self_sql =
+        "SELECT legacy_enabled, legacy_contact_username, legacy_note "
+        "FROM users WHERE id = ?;";
+    sqlite3_stmt *stmt = NULL;
+    if (sqlite3_prepare_v2(g_db, self_sql, -1, &stmt, NULL) != SQLITE_OK) {
+        DB_UNLOCK();
+        return false;
+    }
+    sqlite3_bind_int(stmt, 1, user_id);
+
+    int enabled = 0;
+    char contact[64] = {0};
+    char note[512]   = {0};
+    if (sqlite3_step(stmt) == SQLITE_ROW) {
+        enabled = sqlite3_column_int(stmt, 0);
+        snprintf(contact, sizeof(contact), "%s", col_str(stmt, 1, ""));
+        snprintf(note,    sizeof(note),    "%s", col_str(stmt, 2, ""));
+    }
+    sqlite3_finalize(stmt);
+
+    sb_append_fmt(out_json, "{\"legacy_enabled\":%s,\"legacy_contact_username\":",
+                  enabled ? "true" : "false");
+    sb_append_json_string(out_json, contact);
+    sb_append(out_json, ",\"legacy_note\":");
+    sb_append_json_string(out_json, note);
+    sb_append(out_json, ",\"granted_to_me\":[");
+
+    const char *grants_sql =
+        "SELECT id, username, display_name, legacy_note "
+        "FROM users WHERE legacy_enabled = 1 AND id != ? "
+        "AND LOWER(legacy_contact_username) = LOWER(?) "
+        "ORDER BY display_name ASC;";
+    if (sqlite3_prepare_v2(g_db, grants_sql, -1, &stmt, NULL) != SQLITE_OK) {
+        DB_UNLOCK();
+        return false;
+    }
+    sqlite3_bind_int(stmt,  1, user_id);
+    sqlite3_bind_text(stmt, 2, username ? username : "", -1, SQLITE_TRANSIENT);
+
+    bool first = true;
+    while (sqlite3_step(stmt) == SQLITE_ROW) {
+        if (!first) sb_append_char(out_json, ',');
+        first = false;
+        sb_append_fmt(out_json, "{\"id\":%d,\"username\":", sqlite3_column_int(stmt, 0));
+        sb_append_json_string(out_json, col_str(stmt, 1, ""));
+        sb_append(out_json, ",\"display_name\":");
+        sb_append_json_string(out_json, col_str(stmt, 2, ""));
+        sb_append(out_json, ",\"legacy_note\":");
+        sb_append_json_string(out_json, col_str(stmt, 3, ""));
+        sb_append_char(out_json, '}');
+    }
+    sqlite3_finalize(stmt);
+    sb_append(out_json, "]}");
+
+    DB_UNLOCK();
+    return true;
+}
+
+bool db_legacy_update_settings(int user_id, const char *self_username,
+                               bool enabled, const char *contact_username,
+                               const char *legacy_note, char *err_buf, size_t err_size) {
+    if (err_buf && err_size > 0) err_buf[0] = '\0';
+
+    const char *contact = contact_username ? contact_username : "";
+    while (*contact == '@' || isspace((unsigned char)*contact)) contact++;
+
+    DB_LOCK();
+    char canonical_contact[64] = {0};
+
+    if (enabled) {
+        if (contact[0] == '\0') {
+            DB_UNLOCK();
+            snprintf(err_buf, err_size, "Choose a trusted contact username to enable Legacy Access");
+            return false;
+        }
+        /* Reject self as legacy contact */
+        if (self_username && strlen(self_username) == strlen(contact)) {
+            bool same = true;
+            for (size_t i = 0; contact[i]; i++) {
+                if (tolower((unsigned char)contact[i]) != tolower((unsigned char)self_username[i])) {
+                    same = false;
+                    break;
+                }
+            }
+            if (same) {
+                DB_UNLOCK();
+                snprintf(err_buf, err_size, "You cannot set yourself as your own Legacy Contact");
+                return false;
+            }
+        }
+
+        const char *find_sql = "SELECT username FROM users WHERE LOWER(username) = LOWER(?);";
+        sqlite3_stmt *stmt = NULL;
+        if (sqlite3_prepare_v2(g_db, find_sql, -1, &stmt, NULL) != SQLITE_OK) {
+            DB_UNLOCK();
+            snprintf(err_buf, err_size, "Database error");
+            return false;
+        }
+        sqlite3_bind_text(stmt, 1, contact, -1, SQLITE_TRANSIENT);
+        bool exists = false;
+        if (sqlite3_step(stmt) == SQLITE_ROW) {
+            exists = true;
+            snprintf(canonical_contact, sizeof(canonical_contact), "%s", col_str(stmt, 0, ""));
+        }
+        sqlite3_finalize(stmt);
+
+        if (!exists) {
+            DB_UNLOCK();
+            snprintf(err_buf, err_size, "No user found with that username");
+            return false;
+        }
+    }
+
+    const char *upd =
+        "UPDATE users SET legacy_enabled = ?, legacy_contact_username = ?, legacy_note = ? "
+        "WHERE id = ?;";
+    sqlite3_stmt *stmt = NULL;
+    if (sqlite3_prepare_v2(g_db, upd, -1, &stmt, NULL) != SQLITE_OK) {
+        DB_UNLOCK();
+        snprintf(err_buf, err_size, "Database error");
+        return false;
+    }
+    sqlite3_bind_int(stmt,  1, enabled ? 1 : 0);
+    sqlite3_bind_text(stmt, 2, enabled ? canonical_contact : "", -1, SQLITE_TRANSIENT);
+    sqlite3_bind_text(stmt, 3, (enabled && legacy_note) ? legacy_note : "", -1, SQLITE_TRANSIENT);
+    sqlite3_bind_int(stmt,  4, user_id);
+
+    int rc = sqlite3_step(stmt);
+    sqlite3_finalize(stmt);
+    DB_UNLOCK();
+
+    if (rc != SQLITE_DONE) {
+        snprintf(err_buf, err_size, "Failed to save legacy settings");
+        return false;
+    }
+    return true;
+}
+
+bool db_legacy_list_entries(const char *viewer_username, const char *owner_username,
+                            StrBuf *out_json, bool *authorized) {
+    *authorized = false;
+    DB_LOCK();
+
+    const char *check_sql =
+        "SELECT id, username, display_name, legacy_note "
+        "FROM users WHERE LOWER(username) = LOWER(?) AND legacy_enabled = 1 "
+        "AND LOWER(legacy_contact_username) = LOWER(?);";
+    sqlite3_stmt *stmt = NULL;
+    if (sqlite3_prepare_v2(g_db, check_sql, -1, &stmt, NULL) != SQLITE_OK) {
+        DB_UNLOCK();
+        return false;
+    }
+    sqlite3_bind_text(stmt, 1, owner_username ? owner_username : "", -1, SQLITE_TRANSIENT);
+    sqlite3_bind_text(stmt, 2, viewer_username ? viewer_username : "", -1, SQLITE_TRANSIENT);
+
+    if (sqlite3_step(stmt) != SQLITE_ROW) {
+        sqlite3_finalize(stmt);
+        DB_UNLOCK();
+        return true;
+    }
+
+    int owner_id = sqlite3_column_int(stmt, 0);
+    char owner_uname[64];
+    char owner_dname[96];
+    char owner_note[512];
+    snprintf(owner_uname, sizeof(owner_uname), "%s", col_str(stmt, 1, ""));
+    snprintf(owner_dname, sizeof(owner_dname), "%s", col_str(stmt, 2, ""));
+    snprintf(owner_note,  sizeof(owner_note),  "%s", col_str(stmt, 3, ""));
+    sqlite3_finalize(stmt);
+
+    *authorized = true;
+
+    sb_append(out_json, "{\"owner\":{\"username\":");
+    sb_append_json_string(out_json, owner_uname);
+    sb_append(out_json, ",\"display_name\":");
+    sb_append_json_string(out_json, owner_dname);
+    sb_append(out_json, ",\"legacy_note\":");
+    sb_append_json_string(out_json, owner_note);
+    sb_append(out_json, "},\"entries\":[");
+
+    char sql[640];
+    snprintf(sql, sizeof(sql),
+             "%s WHERE j.user_id = ? AND j.deleted_at = '' "
+             "ORDER BY j.entry_date DESC, j.created_at DESC, j.id DESC;",
+             JOURNAL_SELECT_JOIN);
+    if (sqlite3_prepare_v2(g_db, sql, -1, &stmt, NULL) != SQLITE_OK) {
+        DB_UNLOCK();
+        return false;
+    }
+    sqlite3_bind_int(stmt, 1, owner_id);
+
+    bool first = true;
+    while (sqlite3_step(stmt) == SQLITE_ROW) {
+        if (!first) sb_append_char(out_json, ',');
+        first = false;
+        append_journal_row(out_json, stmt);
+    }
+    sqlite3_finalize(stmt);
+    sb_append(out_json, "]}");
+
     DB_UNLOCK();
     return true;
 }

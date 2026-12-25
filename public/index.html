@@ -261,6 +261,20 @@
           <span class="sidebar-count-muted" id="trash-count">0</span>
         </button>
 
+        <button
+          type="button"
+          class="sidebar-item nav-tab"
+          data-section="account"
+          aria-controls="section-account"
+          aria-selected="false"
+        >
+          <svg class="sidebar-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+          </svg>
+          <span class="sidebar-item-label">Account &amp; Legacy</span>
+          <span class="sidebar-count-muted" id="legacy-grants-count">0</span>
+        </button>
+
         <!-- DYNAMIC TAGS -->
         <div class="sidebar-tags-block" id="sidebar-tags-block">
           <div class="sidebar-section-label">Tags</div>
@@ -788,6 +802,98 @@
           </div>
 
           <div id="trash-content" class="todo-sections" aria-live="polite"></div>
+        </div>
+      </section>
+
+      <!-- ==================== ACCOUNT & LEGACY CONTACT VIEW ==================== -->
+      <section id="section-account" class="view-section tasks-workspace" aria-label="Account and Legacy" hidden>
+        <div class="tasks-container">
+          <div class="tasks-header">
+            <div>
+              <p class="tasks-eyebrow">Privacy, backups &amp; opt-in legacy access</p>
+              <h1 class="tasks-title">Account &amp; Legacy</h1>
+            </div>
+          </div>
+
+          <div class="settings-stack">
+            <!-- PERSONAL EXPORT -->
+            <div class="settings-card">
+              <div class="settings-card-header">
+                <div>
+                  <h2 class="settings-card-title">Personal Backup &amp; Export</h2>
+                  <p class="settings-card-desc">Download a copy of your own journal and tasks anytime to keep safely offline or share with family.</p>
+                </div>
+              </div>
+              <div class="settings-actions">
+                <button type="button" id="export-md-btn" class="btn btn-green btn-sm">Download Journal (.md)</button>
+                <button type="button" id="export-json-btn" class="btn btn-secondary btn-sm">Full Backup (.json)</button>
+              </div>
+            </div>
+
+            <!-- OPT-IN LEGACY CONTACT SETTINGS -->
+            <div class="settings-card">
+              <div class="settings-card-header">
+                <div>
+                  <h2 class="settings-card-title">Your Legacy Contact (Opt-In)</h2>
+                  <p class="settings-card-desc">
+                    Your private journal stays private by default. You may optionally designate one trusted Daybook user who is allowed to view and export a read-only archive of your journal. You can change or revoke this anytime.
+                  </p>
+                </div>
+                <span class="editor-status-pill" id="legacy-status-pill">Off (Private)</span>
+              </div>
+
+              <form id="legacy-form" class="legacy-form" autocomplete="off">
+                <label class="legacy-toggle-row">
+                  <input type="checkbox" id="legacy-enabled-check" class="legacy-checkbox" />
+                  <span>Allow my designated Legacy Contact to view &amp; export a read-only archive of my journal</span>
+                </label>
+
+                <div class="context-grid" id="legacy-fields-wrap">
+                  <label class="context-field">
+                    <span class="field-label">Trusted Contact Username</span>
+                    <input
+                      type="text"
+                      id="legacy-contact-input"
+                      class="clean-input"
+                      list="legacy-users-datalist"
+                      placeholder="e.g. alex"
+                      maxlength="64"
+                    />
+                    <datalist id="legacy-users-datalist"></datalist>
+                  </label>
+
+                  <label class="context-field">
+                    <span class="field-label">Note for Your Contact (Optional)</span>
+                    <input
+                      type="text"
+                      id="legacy-note-input"
+                      class="clean-input"
+                      placeholder="e.g. Please keep these memories safe"
+                      maxlength="400"
+                    />
+                  </label>
+                </div>
+
+                <div class="settings-actions">
+                  <button type="submit" id="legacy-save-btn" class="btn btn-green btn-sm">Save Legacy Settings</button>
+                  <button type="button" id="legacy-revoke-btn" class="btn btn-secondary btn-sm is-hidden">Revoke Access</button>
+                </div>
+              </form>
+            </div>
+
+            <!-- LEGACY ACCESS GRANTED TO YOU -->
+            <div class="settings-card">
+              <div class="settings-card-header">
+                <div>
+                  <h2 class="settings-card-title">Legacy Access Granted to You</h2>
+                  <p class="settings-card-desc">Accounts that have explicitly named you as their trusted Legacy Contact appear here.</p>
+                </div>
+              </div>
+
+              <div id="legacy-grants-list" class="todo-list"></div>
+              <div id="legacy-archive-viewer" class="legacy-archive-viewer is-hidden"></div>
+            </div>
+          </div>
         </div>
       </section>
     </main>

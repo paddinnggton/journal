@@ -103,4 +103,12 @@ bool db_trash_restore_todo(int user_id, int id, bool *found);
 bool db_trash_purge_todo(int user_id, int id, bool *found);
 bool db_trash_empty(int user_id);
 
+/* Opt-in Legacy Contact & Personal Export operations */
+bool db_legacy_get_settings(int user_id, const char *username, StrBuf *out_json);
+bool db_legacy_update_settings(int user_id, const char *self_username,
+                               bool enabled, const char *contact_username,
+                               const char *legacy_note, char *err_buf, size_t err_size);
+bool db_legacy_list_entries(const char *viewer_username, const char *owner_username,
+                            StrBuf *out_json, bool *authorized);
+
 #endif
