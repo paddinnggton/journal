@@ -1,0 +1,813 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Daybook — Journal &amp; Tasks</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <!-- AUTH SCREEN (Shown when signed out) -->
+  <div id="auth-screen" class="auth-screen is-hidden">
+    <button type="button" id="auth-theme-toggle" class="icon-square-btn auth-theme-btn" aria-label="Toggle theme"></button>
+    <div class="auth-card">
+      <div class="auth-header">
+        <span class="brand-logo auth-logo" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+            <path d="M5 4.5C5 3.67 5.67 3 6.5 3H14.5L19 7.5V19.5C19 20.33 18.33 21 17.5 21H6.5C5.67 21 5 20.33 5 19.5V4.5Z" fill="currentColor" opacity="0.22"/>
+            <path d="M14 3V8H19" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M6.5 3H14.5L19 7.5V19.5C19 20.33 18.33 21 17.5 21H6.5C5.67 21 5 20.33 5 19.5V4.5C5 3.67 5.67 3 6.5 3Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+            <line x1="8.5" y1="12" x2="15.5" y2="12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+            <line x1="8.5" y1="16" x2="13" y2="16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+          </svg>
+        </span>
+        <h1 class="auth-title">Daybook</h1>
+        <p class="auth-subtitle">Your private journal &amp; tasks — with opt-in sharing</p>
+      </div>
+
+      <div class="auth-tabs auth-tabs-3" role="tablist">
+        <button type="button" class="auth-tab is-active" data-auth-mode="login">Sign In</button>
+        <button type="button" class="auth-tab" data-auth-mode="register">Create Account</button>
+        <button type="button" class="auth-tab" data-auth-mode="reset">Reset Password</button>
+      </div>
+
+      <form id="auth-form" class="auth-form" autocomplete="on">
+        <div id="auth-error" class="auth-error is-hidden" role="alert"></div>
+        <div id="auth-success" class="auth-success is-hidden" role="status"></div>
+
+        <label class="auth-field">
+          <span class="field-label">Username</span>
+          <input type="text" id="auth-username" class="clean-input" placeholder="e.g. alex" required autocomplete="username" />
+        </label>
+
+        <label class="auth-field is-hidden" id="auth-display-wrap">
+          <span class="field-label">Display Name</span>
+          <input type="text" id="auth-display-name" class="clean-input" placeholder="How your name appears on shared notes" autocomplete="name" />
+        </label>
+
+        <label class="auth-field is-hidden" id="auth-recovery-wrap">
+          <span class="field-label">Recovery Key</span>
+          <input type="text" id="auth-recovery-key" class="clean-input" placeholder="DBK-XXXX-XXXX-XXXX" autocomplete="off" />
+        </label>
+
+        <label class="auth-field">
+          <span class="field-label" id="auth-password-label">Password</span>
+          <input type="password" id="auth-password" class="clean-input" placeholder="At least 6 characters" required autocomplete="current-password" />
+        </label>
+
+        <button type="submit" id="auth-submit" class="btn btn-green auth-submit-btn">Sign In</button>
+      </form>
+
+      <p class="auth-privacy-note">
+        All journal entries and tasks are private to your account by default. Other users only see logged entries you explicitly mark as <strong>Shared</strong>.
+      </p>
+    </div>
+  </div>
+
+  <div class="workspace is-hidden" id="workspace">
+    <!-- MOBILE / TABLET TOP BAR -->
+    <header class="mobile-header">
+      <div class="mobile-header-left">
+        <button type="button" id="mobile-menu-btn" class="icon-square-btn" aria-label="Open menu">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <line x1="4" y1="7" x2="20" y2="7"></line>
+            <line x1="4" y1="12" x2="20" y2="12"></line>
+            <line x1="4" y1="17" x2="20" y2="17"></line>
+          </svg>
+        </button>
+        <a href="/journal" class="mobile-brand" id="mobile-brand-link">
+          <span class="brand-logo" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+              <path d="M5 4.5C5 3.67 5.67 3 6.5 3H14.5L19 7.5V19.5C19 20.33 18.33 21 17.5 21H6.5C5.67 21 5 20.33 5 19.5V4.5Z" fill="currentColor" opacity="0.22"/>
+              <path d="M14 3V8H19" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M6.5 3H14.5L19 7.5V19.5C19 20.33 18.33 21 17.5 21H6.5C5.67 21 5 20.33 5 19.5V4.5C5 3.67 5.67 3 6.5 3Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+              <line x1="8.5" y1="12" x2="15.5" y2="12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+              <line x1="8.5" y1="16" x2="13" y2="16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+            </svg>
+          </span>
+          <span class="mobile-brand-name">Daybook</span>
+        </a>
+      </div>
+
+      <div class="mobile-header-right">
+        <button type="button" id="mobile-new-btn" class="btn btn-green btn-sm">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
+            <line x1="12" y1="5" x2="12" y2="19"></line>
+            <line x1="5" y1="12" x2="19" y2="12"></line>
+          </svg>
+          <span id="mobile-new-label">New</span>
+        </button>
+        <button type="button" id="mobile-theme-toggle" class="icon-square-btn" aria-label="Toggle theme"></button>
+      </div>
+    </header>
+
+    <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+
+    <!-- EVERNOTE-STYLE SIDEBAR -->
+    <aside class="sidebar" id="sidebar" aria-label="Workspace navigation">
+      <div class="sidebar-top">
+        <a href="/journal" class="brand" id="brand-link">
+          <span class="brand-logo" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+              <path d="M5 4.5C5 3.67 5.67 3 6.5 3H14.5L19 7.5V19.5C19 20.33 18.33 21 17.5 21H6.5C5.67 21 5 20.33 5 19.5V4.5Z" fill="currentColor" opacity="0.22"/>
+              <path d="M14 3V8H19" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M6.5 3H14.5L19 7.5V19.5C19 20.33 18.33 21 17.5 21H6.5C5.67 21 5 20.33 5 19.5V4.5C5 3.67 5.67 3 6.5 3Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+              <line x1="8.5" y1="12" x2="15.5" y2="12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+              <line x1="8.5" y1="16" x2="13" y2="16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+            </svg>
+          </span>
+          <div class="brand-text">
+            <span class="brand-name">Daybook</span>
+            <span class="brand-sub" id="sidebar-date">Personal Notebook</span>
+          </div>
+        </a>
+
+        <button type="button" id="sidebar-close-btn" class="sidebar-close-btn" aria-label="Close menu">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+
+      <!-- SIDEBAR SEARCH -->
+      <div class="sidebar-search">
+        <svg class="sidebar-search-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <circle cx="11" cy="11" r="7"></circle>
+          <line x1="20" y1="20" x2="16.65" y2="16.65"></line>
+        </svg>
+        <input
+          type="search"
+          id="global-search"
+          class="sidebar-search-input"
+          placeholder="Search notes &amp; tasks..."
+          aria-label="Search notes and tasks"
+        />
+      </div>
+
+      <!-- PRIMARY GREEN CTA BUTTON -->
+      <div class="sidebar-cta-wrap">
+        <button type="button" id="new-note-cta" class="btn-evernote-new">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
+            <line x1="12" y1="5" x2="12" y2="19"></line>
+            <line x1="5" y1="12" x2="19" y2="12"></line>
+          </svg>
+          <span>New Note</span>
+        </button>
+        <button type="button" id="new-task-cta" class="btn-evernote-sub" title="Quick add a task">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M9 11l3 3L22 4"></path>
+            <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path>
+          </svg>
+        </button>
+      </div>
+
+      <!-- MAIN NAVIGATION -->
+      <nav class="sidebar-nav" aria-label="Primary sections">
+        <div class="sidebar-section-label">Workspace</div>
+
+        <button
+          type="button"
+          class="sidebar-item nav-tab is-active"
+          data-section="journal"
+          aria-controls="section-journal"
+          aria-selected="true"
+        >
+          <svg class="sidebar-icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
+            <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
+          </svg>
+          <span class="sidebar-item-label">Journal</span>
+          <span class="sidebar-badge" id="journal-count">0</span>
+        </button>
+
+        <button
+          type="button"
+          class="sidebar-item nav-tab"
+          data-section="shared"
+          aria-controls="section-shared"
+          aria-selected="false"
+        >
+          <svg class="sidebar-icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+            <circle cx="9" cy="7" r="4"></circle>
+            <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
+            <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+          </svg>
+          <span class="sidebar-item-label">Shared with Me</span>
+          <span class="sidebar-badge" id="shared-count">0</span>
+        </button>
+
+        <button
+          type="button"
+          class="sidebar-item nav-tab"
+          data-section="todo"
+          aria-controls="section-todo"
+          aria-selected="false"
+        >
+          <svg class="sidebar-icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="9"></circle>
+            <path d="M9 12l2 2 4-4"></path>
+          </svg>
+          <span class="sidebar-item-label">Tasks</span>
+          <span class="sidebar-badge" id="todo-count">0</span>
+        </button>
+
+        <div class="sidebar-section-label">Shortcuts</div>
+
+        <button type="button" class="sidebar-item shortcut-btn" data-shortcut="pinned">
+          <svg class="sidebar-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 17v5"></path>
+            <path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"></path>
+          </svg>
+          <span class="sidebar-item-label">Pinned Notes</span>
+          <span class="sidebar-count-muted" id="shortcut-pinned-count">0</span>
+        </button>
+
+        <button type="button" class="sidebar-item shortcut-btn" data-shortcut="drafts">
+          <svg class="sidebar-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 20h9"></path>
+            <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
+          </svg>
+          <span class="sidebar-item-label">Drafts</span>
+          <span class="sidebar-count-muted" id="shortcut-drafts-count">0</span>
+        </button>
+
+        <button type="button" class="sidebar-item shortcut-btn" data-shortcut="today-tasks">
+          <svg class="sidebar-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+            <line x1="16" y1="2" x2="16" y2="6"></line>
+            <line x1="8" y1="2" x2="8" y2="6"></line>
+            <line x1="3" y1="10" x2="21" y2="10"></line>
+          </svg>
+          <span class="sidebar-item-label">Due Today</span>
+          <span class="sidebar-count-muted" id="shortcut-today-count">0</span>
+        </button>
+
+        <button
+          type="button"
+          class="sidebar-item nav-tab"
+          data-section="trash"
+          aria-controls="section-trash"
+          aria-selected="false"
+        >
+          <svg class="sidebar-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="3 6 5 6 21 6"></polyline>
+            <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path>
+            <path d="M10 11v6"></path>
+            <path d="M14 11v6"></path>
+          </svg>
+          <span class="sidebar-item-label">Trash</span>
+          <span class="sidebar-count-muted" id="trash-count">0</span>
+        </button>
+
+        <!-- DYNAMIC TAGS -->
+        <div class="sidebar-tags-block" id="sidebar-tags-block">
+          <div class="sidebar-section-label">Tags</div>
+          <div class="sidebar-tags-list" id="sidebar-tags-list"></div>
+        </div>
+      </nav>
+
+      <!-- SIDEBAR FOOTER -->
+      <div class="sidebar-footer">
+        <div class="account-pill">
+          <span class="account-avatar" id="account-avatar">?</span>
+          <div class="account-info">
+            <span class="account-name" id="account-name">Account</span>
+            <span class="account-handle" id="account-handle">@user</span>
+          </div>
+          <button type="button" id="logout-btn" class="sidebar-logout-btn" title="Sign out" aria-label="Sign out">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+              <polyline points="16 17 21 12 16 7"></polyline>
+              <line x1="21" y1="12" x2="9" y2="12"></line>
+            </svg>
+          </button>
+        </div>
+
+        <button type="button" id="theme-toggle" class="theme-switch-btn" aria-label="Toggle light and dark theme">
+          <span class="theme-switch-left">
+            <span id="theme-icon-wrap" aria-hidden="true"></span>
+            <span id="theme-label">Dark Mode</span>
+          </span>
+          <span class="theme-switch-track" aria-hidden="true">
+            <span class="theme-switch-thumb"></span>
+          </span>
+        </button>
+
+        <div class="sidebar-status">
+          <span class="status-dot" aria-hidden="true"></span>
+          <span id="server-status">C11 + SQLite3</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- MAIN CONTENT STAGE -->
+    <main class="stage">
+      <!-- ==================== JOURNAL SPLIT-PANE VIEW ==================== -->
+      <section id="section-journal" class="view-section journal-workspace is-active" aria-label="Journal">
+        <!-- MIDDLE PANE: NOTE LIST -->
+        <div class="notes-pane" id="notes-pane">
+          <div class="notes-pane-header">
+            <div class="notes-pane-title-row">
+              <div>
+                <h1 class="pane-title">Journal</h1>
+                <p class="pane-subtitle">
+                  <span id="stat-logged">0</span> logged &middot;
+                  <span id="stat-drafts">0</span> drafts &middot;
+                  <span id="stat-streak">0d</span> streak
+                </p>
+              </div>
+              <button type="button" id="pane-new-note-btn" class="icon-square-btn" title="New Note" aria-label="Create new note">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+                  <line x1="12" y1="5" x2="12" y2="19"></line>
+                  <line x1="5" y1="12" x2="19" y2="12"></line>
+                </svg>
+              </button>
+            </div>
+
+            <div class="notes-filter-bar">
+              <div class="pill-tabs" role="tablist" aria-label="Filter journal entries">
+                <button type="button" class="pill-tab is-active" data-jfilter="all">All</button>
+                <button type="button" class="pill-tab" data-jfilter="published">Logged</button>
+                <button type="button" class="pill-tab" data-jfilter="draft">Drafts</button>
+                <button type="button" class="pill-tab" data-jfilter="pinned">Pinned</button>
+              </div>
+
+              <select id="journal-mood-filter" class="clean-select clean-select-sm" aria-label="Filter by mood">
+                <option value="">All moods</option>
+                <option value="Calm">Calm</option>
+                <option value="Focused">Focused</option>
+                <option value="Grateful">Grateful</option>
+                <option value="Reflective">Reflective</option>
+                <option value="Energized">Energized</option>
+                <option value="Tender">Tender</option>
+                <option value="Restless">Restless</option>
+              </select>
+            </div>
+
+            <div id="active-tag-bar" class="active-tag-bar is-hidden">
+              <span>Tag:</span>
+              <button type="button" id="active-tag-clear" class="active-tag-chip"></button>
+            </div>
+          </div>
+
+          <div id="journal-list" class="notes-list" aria-live="polite"></div>
+        </div>
+
+        <!-- RIGHT PANE: DOCUMENT EDITOR -->
+        <div class="editor-pane" id="editor-pane">
+          <form id="journal-form" class="editor-form" autocomplete="off">
+            <!-- EDITOR TOOLBAR -->
+            <div class="editor-toolbar">
+              <div class="editor-toolbar-left">
+                <button type="button" id="mobile-back-to-notes" class="btn-back-notes" aria-label="Back to notes">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="15 18 9 12 15 6"></polyline>
+                  </svg>
+                  <span>Notes</span>
+                </button>
+
+                <label class="toolbar-date-chip" title="Entry date">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+                    <line x1="16" y1="2" x2="16" y2="6"></line>
+                    <line x1="8" y1="2" x2="8" y2="6"></line>
+                    <line x1="3" y1="10" x2="21" y2="10"></line>
+                  </svg>
+                  <input type="date" id="journal-date" class="toolbar-date-input" aria-label="Entry date" />
+                </label>
+
+                <span class="editor-status-pill" id="composer-state-badge">New Note</span>
+              </div>
+
+              <div class="editor-toolbar-right">
+                <button type="button" id="prompt-btn" class="toolbar-icon-btn" title="Get a reflection prompt">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M12 3l1.912 5.813a2 2 0 0 0 1.275 1.275L21 12l-5.813 1.912a2 2 0 0 0-1.275 1.275L12 21l-1.912-5.813a2 2 0 0 0-1.275-1.275L3 12l5.813-1.912a2 2 0 0 0 1.275-1.275L12 3z"></path>
+                  </svg>
+                  <span class="hide-xs">Prompt</span>
+                </button>
+
+                <button type="button" id="composer-pin-btn" class="toolbar-icon-btn" aria-pressed="false" title="Pin note">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M12 17v5"></path>
+                    <path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"></path>
+                  </svg>
+                  <span class="hide-xs" id="pin-btn-text">Pin</span>
+                </button>
+
+                <button type="button" id="composer-share-btn" class="toolbar-icon-btn" aria-pressed="false" title="Toggle opt-in sharing for this entry">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+                    <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+                  </svg>
+                  <span class="hide-xs" id="share-btn-text">Private</span>
+                </button>
+
+                <button type="button" id="editor-delete-btn" class="toolbar-icon-btn is-danger is-hidden" title="Delete note" aria-label="Delete note">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="3 6 5 6 21 6"></polyline>
+                    <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path>
+                    <path d="M10 11v6"></path>
+                    <path d="M14 11v6"></path>
+                  </svg>
+                </button>
+
+                <span class="toolbar-divider" aria-hidden="true"></span>
+
+                <button type="button" id="journal-save-draft" class="btn btn-secondary btn-sm">Save Draft</button>
+                <button type="submit" id="journal-submit" class="btn btn-green btn-sm">Log Entry</button>
+              </div>
+            </div>
+
+            <!-- EDITOR SCROLLABLE DOCUMENT CANVAS -->
+            <div class="editor-scroll">
+              <div class="editor-document">
+                <div id="prompt-banner" class="prompt-banner is-hidden">
+                  <span class="prompt-tag">Prompt</span>
+                  <p class="prompt-text" id="prompt-text"></p>
+                  <button type="button" id="prompt-dismiss" class="prompt-close" aria-label="Dismiss prompt">&times;</button>
+                </div>
+
+                <input
+                  type="text"
+                  id="journal-title"
+                  class="doc-title-input"
+                  placeholder="Title"
+                  maxlength="200"
+                />
+
+                <!-- MOOD & ENERGY PROPERTIES -->
+                <div class="doc-properties">
+                  <div class="prop-row">
+                    <span class="prop-label">Mood</span>
+                    <div class="mood-group" role="radiogroup" aria-label="Select mood">
+                      <button type="button" class="mood-pill is-selected" data-mood="Calm">
+                        <span class="mood-dot mood-calm"></span>Calm
+                      </button>
+                      <button type="button" class="mood-pill" data-mood="Focused">
+                        <span class="mood-dot mood-focused"></span>Focused
+                      </button>
+                      <button type="button" class="mood-pill" data-mood="Grateful">
+                        <span class="mood-dot mood-grateful"></span>Grateful
+                      </button>
+                      <button type="button" class="mood-pill" data-mood="Reflective">
+                        <span class="mood-dot mood-reflective"></span>Reflective
+                      </button>
+                      <button type="button" class="mood-pill" data-mood="Energized">
+                        <span class="mood-dot mood-energized"></span>Energized
+                      </button>
+                      <button type="button" class="mood-pill" data-mood="Tender">
+                        <span class="mood-dot mood-tender"></span>Tender
+                      </button>
+                      <button type="button" class="mood-pill" data-mood="Restless">
+                        <span class="mood-dot mood-restless"></span>Restless
+                      </button>
+                    </div>
+                  </div>
+
+                  <div class="prop-row prop-row-split">
+                    <div class="prop-inline">
+                      <span class="prop-label">Energy</span>
+                      <div class="energy-dots" role="radiogroup" aria-label="Energy level">
+                        <button type="button" class="energy-dot is-filled" data-energy="1" aria-label="Energy 1 of 5"></button>
+                        <button type="button" class="energy-dot is-filled" data-energy="2" aria-label="Energy 2 of 5"></button>
+                        <button type="button" class="energy-dot is-filled" data-energy="3" aria-label="Energy 3 of 5"></button>
+                        <button type="button" class="energy-dot" data-energy="4" aria-label="Energy 4 of 5"></button>
+                        <button type="button" class="energy-dot" data-energy="5" aria-label="Energy 5 of 5"></button>
+                      </div>
+                      <span id="energy-label" class="energy-val">3/5</span>
+                    </div>
+
+                    <button type="button" id="context-toggle" class="context-toggle-btn" aria-expanded="false">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                        <line x1="4" y1="21" x2="4" y2="14"></line>
+                        <line x1="4" y1="10" x2="4" y2="3"></line>
+                        <line x1="12" y1="21" x2="12" y2="12"></line>
+                        <line x1="12" y1="8" x2="12" y2="3"></line>
+                        <line x1="20" y1="21" x2="20" y2="16"></line>
+                        <line x1="20" y1="12" x2="20" y2="3"></line>
+                        <line x1="1" y1="14" x2="7" y2="14"></line>
+                        <line x1="9" y1="8" x2="15" y2="8"></line>
+                        <line x1="17" y1="16" x2="23" y2="16"></line>
+                      </svg>
+                      <span id="context-toggle-text">Note details</span>
+                      <span class="context-badge-dot is-hidden" id="context-badge-dot"></span>
+                    </button>
+                  </div>
+
+                  <!-- OPT-IN SHARING CONTROLS (Shown when entry is marked Shared) -->
+                  <div id="share-drawer" class="share-drawer is-hidden">
+                    <div class="share-drawer-top">
+                      <span class="share-status-label">Visible to others once logged (drafts always remain private)</span>
+                    </div>
+                    <div class="share-drawer-controls">
+                      <input
+                        type="text"
+                        id="journal-shared-with"
+                        class="clean-input"
+                        placeholder="Leave blank to share with all accounts, or type usernames (e.g. alex, sam)"
+                        maxlength="200"
+                      />
+                    </div>
+                    <div id="share-user-chips" class="share-user-chips"></div>
+                  </div>
+
+                  <!-- COLLAPSIBLE DETAILS PANEL -->
+                  <div id="context-drawer" class="context-drawer is-hidden">
+                    <div class="context-grid">
+                      <label class="context-field context-field-wide">
+                        <span class="field-label">Highlight or Gratitude</span>
+                        <input
+                          type="text"
+                          id="journal-gratitude"
+                          class="clean-input"
+                          placeholder="One bright spot or gratitude from today..."
+                          maxlength="400"
+                        />
+                      </label>
+
+                      <label class="context-field">
+                        <span class="field-label">Weather</span>
+                        <select id="journal-weather" class="clean-select">
+                          <option value="">Not set</option>
+                          <option value="Sunny">Sunny</option>
+                          <option value="Partly Cloudy">Partly Cloudy</option>
+                          <option value="Cloudy">Cloudy</option>
+                          <option value="Rainy">Rainy</option>
+                          <option value="Breezy">Breezy</option>
+                          <option value="Clear Night">Clear Night</option>
+                        </select>
+                      </label>
+
+                      <label class="context-field">
+                        <span class="field-label">Location</span>
+                        <input
+                          type="text"
+                          id="journal-location"
+                          class="clean-input"
+                          placeholder="e.g. Home desk, Quiet cafe"
+                          maxlength="100"
+                        />
+                      </label>
+
+                      <label class="context-field context-field-wide">
+                        <span class="field-label">Tags</span>
+                        <input
+                          type="text"
+                          id="journal-tags"
+                          class="clean-input"
+                          placeholder="Comma-separated, e.g. holiday, reading, ideas"
+                          maxlength="200"
+                        />
+                      </label>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- MAIN WRITING BODY -->
+                <textarea
+                  id="journal-body"
+                  class="doc-body-input"
+                  rows="10"
+                  placeholder="Start writing, paste notes, or simply draft how you're feeling today..."
+                ></textarea>
+              </div>
+            </div>
+
+            <!-- EDITOR STATUS BAR -->
+            <div class="editor-footer">
+              <div class="editor-footer-left">
+                <span class="editor-meta-hint" id="draft-autosave-hint">Ctrl + Enter to log</span>
+                <button type="button" id="journal-clear" class="text-btn is-hidden">Clear</button>
+              </div>
+              <div class="editor-footer-right">
+                <span class="word-counter" id="word-counter">0 words</span>
+              </div>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- ==================== SHARED WITH ME VIEW ==================== -->
+      <section id="section-shared" class="view-section journal-workspace" aria-label="Shared with Me" hidden>
+        <div class="notes-pane">
+          <div class="notes-pane-header">
+            <div class="notes-pane-title-row">
+              <div>
+                <h1 class="pane-title">Shared with Me</h1>
+                <p class="pane-subtitle">Read-only notes others chose to share</p>
+              </div>
+              <button type="button" id="shared-refresh-btn" class="icon-square-btn" title="Refresh shared notes" aria-label="Refresh shared notes">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="23 4 23 10 17 10"></polyline>
+                  <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
+                </svg>
+              </button>
+            </div>
+
+            <div class="notes-filter-bar">
+              <select id="shared-author-filter" class="clean-select clean-select-sm" aria-label="Filter by author">
+                <option value="">All authors</option>
+              </select>
+            </div>
+          </div>
+
+          <div id="shared-list" class="notes-list" aria-live="polite"></div>
+        </div>
+
+        <div class="editor-pane" id="shared-reader-pane">
+          <div class="editor-toolbar">
+            <div class="editor-toolbar-left">
+              <button type="button" id="mobile-back-to-shared" class="btn-back-notes" aria-label="Back to shared notes">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="15 18 9 12 15 6"></polyline>
+                </svg>
+                <span>Shared</span>
+              </button>
+              <span class="editor-status-pill is-logged">Read-only shared note</span>
+            </div>
+          </div>
+
+          <div class="editor-scroll">
+            <div id="shared-reader" class="editor-document shared-reader">
+              <div class="empty-state">
+                <p class="empty-state-title">Select a shared note</p>
+                <p class="empty-state-text">Entries that other users explicitly share with you will appear here.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== TASKS (TO-DO) VIEW ==================== -->
+      <section id="section-todo" class="view-section tasks-workspace" aria-label="Tasks" hidden>
+        <div class="tasks-container">
+          <div class="tasks-header">
+            <div>
+              <p class="tasks-eyebrow" id="today-date"></p>
+              <h1 class="tasks-title">Tasks</h1>
+            </div>
+
+            <div class="tasks-metrics">
+              <div class="metric-card">
+                <span class="metric-num" id="todo-stat-active">0</span>
+                <span class="metric-label">Active</span>
+              </div>
+              <button type="button" class="metric-card metric-card-btn" id="todo-stat-today-btn">
+                <span class="metric-num" id="todo-stat-today">0</span>
+                <span class="metric-label">Due Today</span>
+              </button>
+              <button type="button" class="metric-card metric-card-btn" id="todo-stat-done-btn">
+                <span class="metric-num is-green" id="todo-stat-done">0</span>
+                <span class="metric-label">Completed</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="tasks-progress-card">
+            <div class="tasks-progress-top">
+              <span class="tasks-progress-label">Daily Progress</span>
+              <span class="tasks-progress-stat" id="todo-summary">No tasks yet</span>
+            </div>
+            <div class="progress-track" aria-hidden="true">
+              <div class="progress-fill" id="todo-progress-fill"></div>
+            </div>
+          </div>
+
+          <!-- TASK COMPOSER -->
+          <form id="todo-form" class="task-composer" autocomplete="off">
+            <div class="task-composer-top">
+              <span class="task-composer-plus" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+                  <line x1="12" y1="5" x2="12" y2="19"></line>
+                  <line x1="5" y1="12" x2="19" y2="12"></line>
+                </svg>
+              </span>
+              <input
+                type="text"
+                id="todo-input"
+                class="task-input"
+                placeholder="Add a new task..."
+                maxlength="400"
+                required
+              />
+              <div class="task-composer-actions">
+                <button type="button" id="todo-cancel-edit" class="btn btn-secondary btn-sm is-hidden">Cancel</button>
+                <button type="submit" id="todo-submit" class="btn btn-green btn-sm">Add Task</button>
+              </div>
+            </div>
+
+            <div class="task-composer-meta">
+              <div class="prio-segmented" role="radiogroup" aria-label="Task priority">
+                <button type="button" class="prio-pill" data-todo-prio="low">Low</button>
+                <button type="button" class="prio-pill is-selected" data-todo-prio="normal">Normal</button>
+                <button type="button" class="prio-pill" data-todo-prio="high">High</button>
+              </div>
+
+              <div class="task-meta-right">
+                <select id="todo-category" class="clean-select clean-select-sm" aria-label="Task category">
+                  <option value="General">General</option>
+                  <option value="Personal">Personal</option>
+                  <option value="Work">Work</option>
+                  <option value="Study">Study</option>
+                  <option value="Health">Health</option>
+                  <option value="Errands">Errands</option>
+                </select>
+
+                <div class="due-date-pill">
+                  <input type="date" id="todo-due-date" class="compact-date" aria-label="Due date" />
+                  <button type="button" id="todo-due-today" class="text-btn">Today</button>
+                </div>
+
+                <button type="button" id="todo-note-toggle" class="text-btn" aria-expanded="false">+ Note</button>
+              </div>
+            </div>
+
+            <div id="todo-note-drawer" class="task-note-drawer is-hidden">
+              <input
+                type="text"
+                id="todo-notes"
+                class="clean-input"
+                placeholder="Add details, links, or sub-steps..."
+                maxlength="800"
+              />
+            </div>
+          </form>
+
+          <!-- EVERNOTE-STYLE UNDERLINE FILTER TABS -->
+          <div class="tasks-tabs-bar">
+            <div class="underline-tabs" role="tablist" aria-label="Filter tasks">
+              <button type="button" class="underline-tab is-active" data-filter="all">All</button>
+              <button type="button" class="underline-tab" data-filter="active">Active</button>
+              <button type="button" class="underline-tab" data-filter="today">Today</button>
+              <button type="button" class="underline-tab" data-filter="upcoming">Upcoming</button>
+              <button type="button" class="underline-tab" data-filter="high">High Priority</button>
+              <button type="button" class="underline-tab" data-filter="completed">Completed</button>
+            </div>
+          </div>
+
+          <!-- SECONDARY FILTERS -->
+          <div class="tasks-toolbar">
+            <div class="tasks-toolbar-left">
+              <select id="todo-category-filter" class="clean-select clean-select-sm" aria-label="Filter by category">
+                <option value="">All categories</option>
+                <option value="General">General</option>
+                <option value="Personal">Personal</option>
+                <option value="Work">Work</option>
+                <option value="Study">Study</option>
+                <option value="Health">Health</option>
+                <option value="Errands">Errands</option>
+              </select>
+
+              <select id="todo-sort" class="clean-select clean-select-sm" aria-label="Sort tasks">
+                <option value="smart">Smart order</option>
+                <option value="due">Due soonest</option>
+                <option value="priority">Highest priority</option>
+                <option value="newest">Newest first</option>
+              </select>
+            </div>
+
+            <button type="button" id="clear-completed" class="text-btn is-danger is-hidden">Clear completed</button>
+          </div>
+
+          <div id="todo-list" class="todo-sections" aria-live="polite"></div>
+        </div>
+      </section>
+
+      <!-- ==================== TRASH / RECOVERY VIEW ==================== -->
+      <section id="section-trash" class="view-section tasks-workspace" aria-label="Trash" hidden>
+        <div class="tasks-container">
+          <div class="tasks-header">
+            <div>
+              <p class="tasks-eyebrow">Deleted items are kept here until emptied</p>
+              <h1 class="tasks-title">Trash</h1>
+            </div>
+            <button type="button" id="empty-trash-btn" class="btn btn-secondary btn-sm is-hidden">Empty Trash</button>
+          </div>
+
+          <div id="trash-content" class="todo-sections" aria-live="polite"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- RECOVERY KEY MODAL (Shown once after creating an account or resetting password) -->
+  <div id="recovery-modal" class="modal-backdrop is-hidden" role="dialog" aria-modal="true" aria-labelledby="recovery-modal-title">
+    <div class="modal-card">
+      <h2 id="recovery-modal-title" class="modal-title">Save Your Recovery Key</h2>
+      <p class="modal-text">Keep this key somewhere safe. You can use it on the <strong>Reset Password</strong> tab if you ever forget your password.</p>
+      <div class="recovery-key-box">
+        <code id="recovery-key-display">DBK-0000-0000-0000</code>
+        <button type="button" id="recovery-copy-btn" class="btn btn-secondary btn-sm">Copy</button>
+      </div>
+      <button type="button" id="recovery-done-btn" class="btn btn-green auth-submit-btn">I've Saved It</button>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="/app.js"></script>
+</body>
+</html>

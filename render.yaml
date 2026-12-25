@@ -1,0 +1,14 @@
+# Render deployment blueprint (https://render.com)
+services:
+  - type: web
+    name: daybook-journal-todo
+    runtime: docker
+    plan: free
+    healthCheckPath: /api/health
+    envVars:
+      - key: HOST
+        value: 0.0.0.0
+      - key: PORT
+        value: 8080
+      - key: DB_PATH
+        value: /data/app.db

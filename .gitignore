@@ -1,0 +1,7 @@
+build/
+data/
+*.exe
+*.o
+*.db
+*.db-wal
+*.db-shm
